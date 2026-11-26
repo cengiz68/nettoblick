@@ -1,0 +1,586 @@
+<!doctype html>
+<html lang="de-CH">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="Nettoblick schätzt MWST, Steuern und AHV für Selbstständige, GmbH und AG je Kanton und zeigt, wie viel du zurücklegen solltest.">
+<title>Nettoblick – Steuer-Rücklagen-Rechner</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=Inter:wght@400;500;600&display=swap">
+<style>
+/* Layout: zwei Spalten – links Formular in Gruppen, rechts klebendes Ergebnis wie ein Kontoauszug; auf dem Handy untereinander */
+:root {
+  --bg: #f3f5f6;
+  --surface: #ffffff;
+  --ink: #15232b;
+  --muted: #5c6b73;
+  --line: #d9e0e3;
+  --accent: #0f6a6c;
+  --accent-soft: #e0efef;
+  --warn: #b25b00;
+  --warn-soft: #fbefdf;
+  --bad: #c0281c;
+  --bad-soft: #fbe5e2;
+  --good: #2b7a3d;
+  --bar-exp: #9aa8af;
+  --bar-res: #c97c1d;
+  --bar-free: #2b8a5b;
+  --font-display: "Bricolage Grotesque", "Inter", system-ui, sans-serif;
+  --font-body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #10181c; --surface: #172227; --ink: #e6edef; --muted: #98a8af; --line: #2a3a41;
+    --accent: #4fb8b6; --accent-soft: #173335; --warn: #f0a450; --warn-soft: #33260f;
+    --bad: #ff7a6e; --bad-soft: #3a1a17; --good: #6fcf86;
+    --bar-exp: #5d6d74; --bar-res: #d9913a; --bar-free: #3fae76;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #10181c; --surface: #172227; --ink: #e6edef; --muted: #98a8af; --line: #2a3a41;
+  --accent: #4fb8b6; --accent-soft: #173335; --warn: #f0a450; --warn-soft: #33260f;
+  --bad: #ff7a6e; --bad-soft: #3a1a17; --good: #6fcf86;
+  --bar-exp: #5d6d74; --bar-res: #d9913a; --bar-free: #3fae76;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html { color-scheme: light; }
+body { margin: 0; }
+[hidden] { display: none !important; }
+:root { padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px); }
+body {
+  background: var(--bg); color: var(--ink);
+  font-family: var(--font-body); font-size: 15px; line-height: 1.5;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 28px 48px;
+}
+.wrap { max-width: 1080px; margin: 0 auto; display: flex; flex-direction: column; gap: 24px; }
+header h1 {
+  font-family: var(--font-display); font-weight: 700; font-size: clamp(1.7rem, 4vw, 2.4rem);
+  line-height: 1.1; margin: 0 0 6px; text-wrap: balance; letter-spacing: -0.01em;
+}
+header p { margin: 0; color: var(--muted); max-width: 62ch; }
+.grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 420px); gap: 24px; align-items: start; }
+@media (max-width: 860px) { .grid { grid-template-columns: minmax(0, 1fr); } }
+
+form { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+fieldset {
+  border: 1px solid var(--line); border-radius: 10px; background: var(--surface);
+  margin: 0; padding: 18px; display: flex; flex-direction: column; gap: 14px; min-width: 0;
+}
+legend {
+  font-size: 0.72rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em;
+  color: var(--muted); padding: 0 6px; margin-left: -6px;
+}
+.row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+@media (max-width: 520px) { .row { grid-template-columns: minmax(0, 1fr); } }
+label.f { display: flex; flex-direction: column; gap: 5px; font-weight: 500; font-size: 0.9rem; min-width: 0; }
+.hint { font-weight: 400; font-size: 0.8rem; color: var(--muted); }
+input[type="text"], select {
+  font: inherit; font-size: 1rem; color: var(--ink); background: var(--bg);
+  border: 1px solid var(--line); border-radius: 7px; padding: 9px 11px; width: 100%;
+  font-variant-numeric: tabular-nums;
+}
+.money { position: relative; }
+.money input { padding-left: 46px; }
+.money::before {
+  content: "CHF"; position: absolute; left: 11px; top: 50%; transform: translateY(-50%);
+  font-size: 0.78rem; color: var(--muted); font-weight: 600; letter-spacing: 0.04em; pointer-events: none;
+}
+.pct { position: relative; }
+.pct input { padding-right: 30px; }
+.pct::after { content: "%"; position: absolute; right: 11px; top: 50%; transform: translateY(-50%); color: var(--muted); pointer-events: none; }
+input:focus-visible, select:focus-visible, button:focus-visible, .seg input:focus-visible + span {
+  outline: 2px solid var(--accent); outline-offset: 2px;
+}
+.seg { display: flex; flex-wrap: wrap; gap: 6px; }
+.seg label { cursor: pointer; }
+.seg input { position: absolute; opacity: 0; pointer-events: none; }
+.seg span {
+  display: inline-block; padding: 8px 14px; border: 1px solid var(--line); border-radius: 999px;
+  font-size: 0.9rem; font-weight: 500; background: var(--bg); color: var(--ink);
+}
+.seg input:checked + span { background: var(--accent); border-color: var(--accent); color: var(--surface); }
+.check { display: flex; gap: 10px; align-items: flex-start; font-size: 0.9rem; cursor: pointer; }
+.check input { margin-top: 3px; accent-color: var(--accent); width: 16px; height: 16px; flex: none; }
+.note { font-size: 0.82rem; color: var(--muted); margin: 0; }
+.note.warn { color: var(--warn); }
+
+/* Ergebnis */
+.result {
+  position: sticky; top: calc(env(safe-area-inset-top, 0px) + 16px);
+  background: var(--surface); border: 1px solid var(--line); border-radius: 12px;
+  padding: 22px; display: flex; flex-direction: column; gap: 18px; min-width: 0;
+}
+@media (max-width: 860px) { .result { position: static; } }
+.eyebrow { font-size: 0.72rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); margin: 0; }
+.big {
+  font-family: var(--font-display); font-weight: 700; font-size: clamp(2.1rem, 6vw, 2.8rem);
+  line-height: 1; margin: 6px 0 4px; font-variant-numeric: tabular-nums; letter-spacing: -0.02em;
+  color: var(--accent); overflow-wrap: anywhere;
+}
+.big small { font-size: 0.45em; font-weight: 600; color: var(--muted); margin-right: 6px; letter-spacing: 0; }
+.sub { color: var(--muted); font-size: 0.9rem; margin: 0; }
+.sub b { color: var(--ink); font-variant-numeric: tabular-nums; }
+.rule { background: var(--accent-soft); color: var(--ink); border-radius: 8px; padding: 10px 12px; font-size: 0.88rem; }
+.rule b { font-variant-numeric: tabular-nums; }
+
+table.lines { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; font-size: 0.9rem; }
+table.lines td { padding: 7px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+table.lines td:last-child { text-align: right; white-space: nowrap; padding-left: 12px; }
+table.lines tr.sum td { font-weight: 600; border-bottom: none; border-top: 2px solid var(--ink); padding-top: 9px; }
+table.lines tr.sub td { color: var(--muted); font-size: 0.82rem; }
+table.lines tr.minus td:last-child { color: var(--muted); }
+.lbl small { display: block; color: var(--muted); font-size: 0.78rem; }
+
+.bar { display: flex; height: 14px; border-radius: 4px; overflow: hidden; background: var(--line); }
+.bar div { height: 100%; transition: width .3s ease; }
+@media (prefers-reduced-motion: reduce) { .bar div { transition: none; } }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 0.8rem; color: var(--muted); margin-top: 8px; }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+
+.status { border-radius: 8px; padding: 12px 14px; font-size: 0.9rem; display: flex; gap: 10px; align-items: flex-start; }
+.status .dot { width: 10px; height: 10px; border-radius: 50%; margin-top: 6px; flex: none; }
+.status.ok { background: var(--accent-soft); }
+.status.ok .dot { background: var(--good); }
+.status.tight { background: var(--warn-soft); }
+.status.tight .dot { background: var(--warn); }
+.status.red { background: var(--bad-soft); }
+.status.red .dot { background: var(--bad); }
+.status b { font-variant-numeric: tabular-nums; }
+
+.disclaimer {
+  border: 1px dashed var(--line); border-radius: 10px; padding: 14px 16px; font-size: 0.85rem; color: var(--muted);
+  max-width: 80ch;
+}
+.disclaimer strong { color: var(--ink); }
+.toolbar { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+button.ghost {
+  font: inherit; font-size: 0.85rem; background: transparent; color: var(--accent); border: 1px solid var(--line);
+  border-radius: 7px; padding: 7px 12px; cursor: pointer;
+}
+button.ghost:hover { border-color: var(--accent); }
+.example-tag { font-size: 0.78rem; color: var(--warn); }
+</style>
+
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <p class="eyebrow">Nettoblick</p>
+    <h1>Wie viel muss ich zur Seite legen?</h1>
+    <p>Umsatz und Ausgaben eintragen. Der Rechner schätzt MWST, Steuern und AHV und sagt dir, wie viel Geld du zurückhalten solltest, damit dich die Rechnungen der Steuerverwaltung nicht ins Minus bringen.</p>
+  </header>
+
+  <div class="grid">
+    <form id="f" autocomplete="off">
+      <fieldset>
+        <legend>Firma</legend>
+        <div class="f">
+          <span style="font-weight:500;font-size:.9rem">Rechtsform</span>
+          <div class="seg" role="radiogroup" aria-label="Rechtsform">
+            <label><input type="radio" name="form" id="form-ez" value="ez" checked><span>Selbstständig (Einzelfirma)</span></label>
+            <label><input type="radio" name="form" id="form-gmbh" value="gmbh"><span>GmbH</span></label>
+            <label><input type="radio" name="form" id="form-ag" value="ag"><span>AG</span></label>
+          </div>
+        </div>
+        <div class="row">
+          <label class="f" for="kanton">Kanton (Sitz bzw. Wohnort)
+            <select id="kanton"></select>
+          </label>
+          <label class="f" for="period">Meine Zahlen gelten für
+            <select id="period">
+              <option value="1">ein ganzes Jahr</option>
+              <option value="4">ein Quartal</option>
+              <option value="12">einen Monat</option>
+            </select>
+          </label>
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend>Einnahmen und Ausgaben</legend>
+        <div class="row">
+          <label class="f" for="umsatz">Umsatz (Einnahmen)
+            <span class="money"><input type="text" id="umsatz" inputmode="decimal"></span>
+          </label>
+          <label class="f" for="umsatzInkl">Umsatz ist
+            <select id="umsatzInkl">
+              <option value="inkl">inkl. MWST (was auf dem Konto landet)</option>
+              <option value="exkl">exkl. MWST (netto)</option>
+            </select>
+          </label>
+        </div>
+        <div class="row">
+          <label class="f" for="ausgaben">Geschäftsausgaben total
+            <span class="hint">Miete, Material, Software, Versicherungen … (was du bezahlt hast)</span>
+            <span class="money"><input type="text" id="ausgaben" inputmode="decimal"></span>
+          </label>
+          <label class="f" for="ausgabenMwst">Davon mit MWST auf der Rechnung
+            <span class="hint">Für den Vorsteuerabzug. Löhne, Versicherungen, Zinsen haben keine MWST.</span>
+            <span class="money"><input type="text" id="ausgabenMwst" inputmode="decimal"></span>
+          </label>
+        </div>
+      </fieldset>
+
+      <fieldset id="lohnBox" hidden>
+        <legend>Dein Lohn aus der Firma</legend>
+        <div class="row">
+          <label class="f" for="lohn">Bruttolohn an dich (und Angestellte)
+            <span class="hint">Ist Aufwand der Firma und senkt den Gewinn.</span>
+            <span class="money"><input type="text" id="lohn" inputmode="decimal"></span>
+          </label>
+          <label class="f" for="lnk">Arbeitgeber-Kosten auf den Lohn
+            <span class="hint">AHV/IV/EO/ALV ca. 6.4 % + BVG, UVG, FAK ≈ 12 % total</span>
+            <span class="pct"><input type="text" id="lnk" inputmode="decimal"></span>
+          </label>
+        </div>
+        <label class="check" for="privat">
+          <input type="checkbox" id="privat" checked>
+          <span>Auch die privaten Steuern auf meinem Lohn schätzen (zahlst du privat, nicht die Firma)</span>
+        </label>
+      </fieldset>
+
+      <fieldset>
+        <legend>Mehrwertsteuer</legend>
+        <div class="row">
+          <label class="f" for="mwstPflicht">MWST-pflichtig?
+            <select id="mwstPflicht">
+              <option value="auto">automatisch (ab CHF 100'000 Jahresumsatz)</option>
+              <option value="ja">ja, ich bin eingetragen</option>
+              <option value="nein">nein</option>
+            </select>
+          </label>
+          <label class="f" for="mwstSatz">Satz auf meinem Umsatz
+            <select id="mwstSatz">
+              <option value="8.1">8.1 % Normalsatz</option>
+              <option value="3.8">3.8 % Beherbergung</option>
+              <option value="2.6">2.6 % reduziert (Lebensmittel, Bücher …)</option>
+            </select>
+          </label>
+        </div>
+        <div class="row">
+          <label class="f" for="mwstMethode">Abrechnungsmethode
+            <select id="mwstMethode">
+              <option value="eff">effektiv (mit Vorsteuerabzug)</option>
+              <option value="saldo">Saldosteuersatz</option>
+            </select>
+          </label>
+          <label class="f" for="saldo" id="saldoLbl">Saldosteuersatz deiner Branche
+            <span class="hint">Steht in der Verfügung der ESTV, z. B. 6.2 % Beratung, 5.3 % IT</span>
+            <span class="pct"><input type="text" id="saldo" inputmode="decimal"></span>
+          </label>
+        </div>
+        <p class="note" id="mwstNote"></p>
+      </fieldset>
+
+      <fieldset>
+        <legend>Schon erledigt</legend>
+        <label class="f" for="bezahlt">Bereits bezahlt oder schon auf dem Steuerkonto
+          <span class="hint">Akontozahlungen, provisorische Steuerrechnungen, AHV-Akonto, bereits abgerechnete MWST</span>
+          <span class="money"><input type="text" id="bezahlt" inputmode="decimal"></span>
+        </label>
+      </fieldset>
+
+      <div class="toolbar">
+        <button type="button" class="ghost" id="reset">Alle Felder leeren</button>
+        <button type="button" class="ghost" id="sample">Beispiel laden</button>
+        <span class="example-tag" id="exampleTag">Das sind Beispielzahlen. Trag deine eigenen ein.</span>
+      </div>
+    </form>
+
+    <aside class="result" aria-live="polite">
+      <div>
+        <p class="eyebrow" id="resEyebrow">Zurücklegen fürs Jahr</p>
+        <p class="big" id="resTotal"><small>CHF</small>0</p>
+        <p class="sub" id="resMonth"></p>
+      </div>
+      <div class="rule" id="resRule"></div>
+
+      <table class="lines" id="resLines"></table>
+
+      <div>
+        <p class="eyebrow" style="margin-bottom:8px">Wohin dein Umsatz geht</p>
+        <div class="bar" id="bar" role="img" aria-label="Aufteilung des Umsatzes">
+          <div id="barExp" style="background:var(--bar-exp)"></div>
+          <div id="barRes" style="background:var(--bar-res)"></div>
+          <div id="barFree" style="background:var(--bar-free)"></div>
+        </div>
+        <div class="legend">
+          <span><i style="background:var(--bar-exp)"></i>Ausgaben &amp; Löhne</span>
+          <span><i style="background:var(--bar-res)"></i>Rücklage</span>
+          <span><i style="background:var(--bar-free)"></i>frei verfügbar</span>
+        </div>
+      </div>
+
+      <div class="status" id="status"><span class="dot"></span><span id="statusText"></span></div>
+    </aside>
+  </div>
+
+  <div class="disclaimer">
+    <strong>Das sind Schätzungen, keine Steuerberatung.</strong>
+    Gerechnet wird mit Richtwerten für 2026 im Kantonshauptort: Gewinnsteuer als effektiver Gesamtsatz (Bund, Kanton, Gemeinde),
+    Einkommenssteuer für eine ledige Person ohne Kinder und Kirche über eine vereinfachte Kurve, AHV/IV/EO für Selbstständige nach vereinfachter Skala.
+    Nicht berücksichtigt: Kapitalsteuer, Vermögenssteuer, Abzüge wie Säule 3a oder Pensionskasse, Gemeinde-Unterschiede, Verlustvorträge, Abschreibungen und Spezialfälle.
+    Deine echten Zahlen können deutlich abweichen. Für verbindliche Werte frag deine Treuhänderin, deinen Treuhänder oder die kantonale Steuerverwaltung
+    (Steuerrechner der ESTV: <a href="https://swisstaxcalculator.estv.admin.ch" target="_blank" rel="noopener" style="color:var(--accent)">swisstaxcalculator.estv.admin.ch</a>).
+  </div>
+</div>
+
+<script>
+// ---------- Richtwerte ----------
+// g: effektiver Gewinnsteuersatz juristische Person (Bund+Kanton+Gemeinde, Hauptort), in %
+// e: Faktor Einkommenssteuer relativ zu Zürich (grobe Schätzung)
+const KANTONE = [
+  ["AG","Aargau",18.6,1.00],["AI","Appenzell Innerrhoden",12.7,0.75],["AR","Appenzell Ausserrhoden",13.0,0.90],
+  ["BE","Bern",21.0,1.20],["BL","Basel-Landschaft",14.0,1.12],["BS","Basel-Stadt",13.0,1.10],
+  ["FR","Freiburg",13.9,1.15],["GE","Genf",14.0,1.18],["GL","Glarus",12.3,0.95],
+  ["GR","Graubünden",14.8,1.00],["JU","Jura",15.0,1.25],["LU","Luzern",12.3,0.95],
+  ["NE","Neuenburg",13.6,1.22],["NW","Nidwalden",12.0,0.72],["OW","Obwalden",12.7,0.78],
+  ["SG","St. Gallen",14.4,1.05],["SH","Schaffhausen",13.8,1.03],["SO","Solothurn",15.0,1.15],
+  ["SZ","Schwyz",14.1,0.65],["TG","Thurgau",13.2,0.97],["TI","Tessin",19.2,1.05],
+  ["UR","Uri",12.6,0.85],["VD","Waadt",14.0,1.25],["VS","Wallis",17.1,1.08],
+  ["ZG","Zug",11.9,0.55],["ZH","Zürich",19.6,1.00]
+];
+// Effektive Einkommenssteuer total (Bund+Kanton+Gemeinde) Stadt Zürich, ledig, auf steuerbarem Einkommen – grobe Stützpunkte
+const ESt_KURVE = [[0,0],[15000,0.5],[30000,3.5],[50000,7.5],[75000,11.5],[100000,14.5],[150000,19],[200000,22],[300000,25.5],[500000,29],[1000000,32],[5000000,33.5]];
+// AHV/IV/EO Selbstständige 2026 (vereinfacht)
+const AHV = { satz: 0.100, minSatz: 0.05371, unten: 10100, oben: 60500, minBeitrag: 530 };
+const MWST_GRENZE = 100000;
+const VORSTEUER_SATZ = 0.081;
+
+const $ = id => document.getElementById(id);
+const fmt = n => Math.round(n).toLocaleString("de-CH");
+const pctFmt = n => (Math.round(n * 10) / 10).toLocaleString("de-CH", {minimumFractionDigits: 1, maximumFractionDigits: 1});
+function num(id) {
+  const v = String($(id).value).replace(/['’\s]/g, "").replace(",", ".");
+  const n = parseFloat(v);
+  return isFinite(n) ? n : 0;
+}
+
+KANTONE.slice().sort((a, b) => a[1].localeCompare(b[1], "de")).forEach(k => {
+  const o = document.createElement("option");
+  o.value = k[0]; o.textContent = k[1] + " (" + k[0] + ")";
+  $("kanton").appendChild(o);
+});
+
+function interp(curve, x) {
+  if (x <= curve[0][0]) return curve[0][1];
+  for (let i = 1; i < curve.length; i++) {
+    if (x <= curve[i][0]) {
+      const [x0, y0] = curve[i - 1], [x1, y1] = curve[i];
+      return y0 + (y1 - y0) * (x - x0) / (x1 - x0);
+    }
+  }
+  return curve[curve.length - 1][1];
+}
+function einkommenssteuer(steuerbar, faktor) {
+  if (steuerbar <= 0) return 0;
+  return steuerbar * interp(ESt_KURVE, steuerbar) / 100 * faktor;
+}
+function ahvSelbst(einkommen) {
+  if (einkommen <= 0) return 0;
+  let satz;
+  if (einkommen >= AHV.oben) satz = AHV.satz;
+  else if (einkommen <= AHV.unten) return AHV.minBeitrag;
+  else satz = AHV.minSatz + (AHV.satz - AHV.minSatz) * (einkommen - AHV.unten) / (AHV.oben - AHV.unten);
+  return Math.max(AHV.minBeitrag, einkommen * satz);
+}
+
+function calc() {
+  const form = document.querySelector('input[name="form"]:checked').value;
+  const firma = form !== "ez";
+  const k = KANTONE.find(x => x[0] === $("kanton").value) || KANTONE[25];
+  const per = Number($("period").value);           // Faktor zur Hochrechnung aufs Jahr
+  const s = per; // Eingaben * s = Jahreswerte
+
+  const umsatzIn = num("umsatz") * s;
+  const inkl = $("umsatzInkl").value === "inkl";
+  const ausgaben = num("ausgaben") * s;
+  const ausgabenMwst = Math.min(num("ausgabenMwst") * s, ausgaben);
+  const lohn = firma ? num("lohn") * s : 0;
+  const lnkPct = firma ? num("lnk") : 0;
+  const bezahlt = num("bezahlt");
+  const r = Number($("mwstSatz").value) / 100;
+  const methode = $("mwstMethode").value;
+  const saldo = num("saldo") / 100;
+
+  $("lohnBox").hidden = !firma;
+  $("saldoLbl").hidden = methode !== "saldo";
+
+  // MWST-Pflicht
+  const umsatzNettoGuess = inkl ? umsatzIn / (1 + r) : umsatzIn;
+  const pflichtSel = $("mwstPflicht").value;
+  const pflichtig = pflichtSel === "ja" || (pflichtSel === "auto" && umsatzNettoGuess >= MWST_GRENZE);
+
+  let umsatzBrutto, umsatzNetto, mwst = 0, vorsteuer = 0, mwstUmsatz = 0;
+  if (pflichtig) {
+    umsatzNetto = umsatzNettoGuess;
+    umsatzBrutto = umsatzNetto * (1 + r);
+    if (methode === "saldo") {
+      mwst = umsatzBrutto * saldo;
+    } else {
+      mwstUmsatz = umsatzNetto * r;
+      vorsteuer = ausgabenMwst * VORSTEUER_SATZ / (1 + VORSTEUER_SATZ);
+      mwst = mwstUmsatz - vorsteuer;
+    }
+  } else {
+    // nicht pflichtig: was reinkommt, ist Umsatz
+    umsatzBrutto = umsatzIn;
+    umsatzNetto = umsatzIn;
+  }
+  // Ertrag/Aufwand für den Gewinn (ohne MWST)
+  const ertrag = pflichtig ? umsatzBrutto - mwst - (methode === "eff" ? 0 : 0) : umsatzBrutto;
+  // effektiv: Ertrag netto = umsatzNetto, Aufwand netto = ausgaben - vorsteuer
+  // saldo: Ertrag = brutto - MWST-Schuld, Aufwand = ausgaben brutto
+  const ertragGewinn = pflichtig && methode === "eff" ? umsatzNetto : ertrag;
+  const aufwand = ausgaben - vorsteuer;
+  const lohnKosten = lohn * (1 + lnkPct / 100);
+
+  const lines = [];
+  let steuer = 0, ahv = 0, privat = 0, gewinn;
+
+  if (!firma) {
+    // Selbstständig: Gewinn = Einkommen
+    gewinn = ertragGewinn - aufwand;
+    ahv = ahvSelbst(Math.max(0, gewinn));
+    const steuerbar = Math.max(0, gewinn - ahv) * 0.94; // pauschal ~6 % übliche Abzüge
+    steuer = einkommenssteuer(steuerbar, k[3]);
+  } else {
+    gewinn = ertragGewinn - aufwand - lohnKosten;
+    steuer = Math.max(0, gewinn) * k[2] / 100;
+    if ($("privat").checked && lohn > 0) {
+      const netto = lohn * (1 - 0.064 - 0.05); // AN-Abzüge AHV/ALV + BVG grob
+      privat = einkommenssteuer(netto * 0.94, k[3]);
+    }
+  }
+
+  const totalSteuern = mwst + steuer + ahv;
+  const ruecklage = Math.max(0, totalSteuern - bezahlt);
+  const ruecklageMitPrivat = ruecklage + privat;
+
+  // Anzeige
+  const perLabel = { 1: "fürs Jahr", 4: "fürs Jahr (aus Quartal hochgerechnet)", 12: "fürs Jahr (aus Monat hochgerechnet)" }[per];
+  $("resEyebrow").textContent = "Zurücklegen " + perLabel;
+  $("resTotal").innerHTML = "<small>CHF</small>" + fmt(ruecklage);
+  $("resMonth").innerHTML = "Das sind <b>CHF " + fmt(ruecklage / 12) + "</b> pro Monat" +
+    (per !== 1 ? " bzw. <b>CHF " + fmt(ruecklage / per) + "</b> für den eingegebenen Zeitraum." : ".");
+
+  const zufluss = umsatzBrutto;
+  const quote = zufluss > 0 ? totalSteuern / zufluss * 100 : 0;
+  $("resRule").innerHTML = zufluss > 0
+    ? "Faustregel für dich: Lege von jedem eingenommenen Franken etwa <b>" + Math.round(quote) + " Rappen</b> auf ein separates Steuerkonto."
+    : "Gib deinen Umsatz ein, dann siehst du hier deine Faustregel.";
+
+  let html = "";
+  const row = (lbl, val, cls = "", sub = "") => html += `<tr class="${cls}"><td class="lbl">${lbl}${sub ? "<small>" + sub + "</small>" : ""}</td><td>${val}</td></tr>`;
+  row("Gewinn (geschätzt)", "CHF " + fmt(gewinn), "", firma ? "Umsatz netto − Ausgaben − Lohnkosten" : "dein Einkommen vor Steuern und AHV");
+  if (pflichtig) {
+    if (methode === "eff") {
+      row("MWST auf Umsatz", "CHF " + fmt(mwstUmsatz), "sub", pctFmt(r * 100) + " % von CHF " + fmt(umsatzNetto));
+      row("− Vorsteuer", "CHF " + fmt(vorsteuer), "sub minus", "8.1 % in CHF " + fmt(ausgabenMwst) + " Ausgaben");
+    }
+    row("MWST an die ESTV", "CHF " + fmt(mwst), "", methode === "saldo" ? pctFmt(saldo * 100) + " % Saldosteuersatz auf CHF " + fmt(umsatzBrutto) : "effektive Methode");
+  } else {
+    row("MWST", "CHF 0", "", "nicht pflichtig (unter CHF 100'000 Jahresumsatz)");
+  }
+  if (firma) {
+    row("Gewinnsteuer " + (form === "ag" ? "AG" : "GmbH"), "CHF " + fmt(steuer), "", "ca. " + pctFmt(k[2]) + " % effektiv in " + k[1]);
+  } else {
+    row("AHV/IV/EO", "CHF " + fmt(ahv), "", "ca. 10 % auf dem Gewinn, tiefer bei kleinem Einkommen");
+    row("Einkommenssteuer", "CHF " + fmt(steuer), "", "Bund, Kanton, Gemeinde · " + k[1] + " · ledig");
+  }
+  if (bezahlt > 0) row("− schon bezahlt", "CHF " + fmt(bezahlt), "minus");
+  row("Zurücklegen", "CHF " + fmt(ruecklage), "sum");
+  if (privat > 0) {
+    row("Privat: Steuern auf deinem Lohn", "CHF " + fmt(privat), "sub", "zahlst du vom Lohn, nicht die Firma · ca. CHF " + fmt(privat / 12) + "/Monat");
+  }
+  $("resLines").innerHTML = html;
+
+  // Balken & Status
+  const ausg = ausgaben + lohnKosten;
+  const frei = zufluss - ausg - totalSteuern;
+  const tot = Math.max(zufluss, ausg + totalSteuern, 1);
+  $("barExp").style.width = (ausg / tot * 100) + "%";
+  $("barRes").style.width = (totalSteuern / tot * 100) + "%";
+  $("barFree").style.width = (Math.max(0, frei) / tot * 100) + "%";
+
+  const st = $("status");
+  const freiPriv = firma ? frei : frei; // bei EZ ist frei = was du privat brauchen kannst
+  if (zufluss <= 0) {
+    st.className = "status ok";
+    $("statusText").textContent = "Noch keine Zahlen eingetragen.";
+  } else if (frei < 0) {
+    st.className = "status red";
+    $("statusText").innerHTML = "<b>Achtung, rote Zahlen:</b> Nach Ausgaben und Steuern fehlen dir rund <b>CHF " + fmt(-frei) + "</b>" + (per !== 1 ? " im Jahr" : "") + ". Ausgaben senken, Preise erhöhen oder Lohn anpassen.";
+  } else if (frei < zufluss * 0.1) {
+    st.className = "status tight";
+    $("statusText").innerHTML = "<b>Knapp:</b> Nach Ausgaben und Rücklage bleiben nur <b>CHF " + fmt(frei) + "</b> frei. Ein Puffer für schwache Monate fehlt.";
+  } else {
+    st.className = "status ok";
+    $("statusText").innerHTML = firma
+      ? "Nach Ausgaben, Lohn und Rücklage bleiben der Firma etwa <b>CHF " + fmt(frei) + "</b> (ca. CHF " + fmt(frei / 12) + " pro Monat)."
+      : "Nach Ausgaben und Rücklage bleiben dir etwa <b>CHF " + fmt(frei) + "</b> zum Leben (ca. CHF " + fmt(frei / 12) + " pro Monat).";
+  }
+
+  // MWST-Hinweis
+  let note = "";
+  if (pflichtSel === "auto") {
+    note = pflichtig
+      ? "Dein Jahresumsatz liegt über CHF 100'000. Du musst dich bei der ESTV für die MWST anmelden."
+      : "Unter CHF 100'000 Jahresumsatz bist du nicht MWST-pflichtig (freiwillige Anmeldung möglich).";
+  }
+  if (pflichtSel === "nein" && umsatzNettoGuess >= MWST_GRENZE) {
+    note = "Achtung: Ab CHF 100'000 Jahresumsatz bist du MWST-pflichtig.";
+  }
+  $("mwstNote").textContent = note;
+  $("mwstNote").className = "note" + (pflichtSel === "nein" && umsatzNettoGuess >= MWST_GRENZE ? " warn" : "");
+
+  save();
+}
+
+// ---------- Speichern im Browser ----------
+const FIELDS = ["kanton","period","umsatz","umsatzInkl","ausgaben","ausgabenMwst","lohn","lnk","mwstPflicht","mwstSatz","mwstMethode","saldo","bezahlt"];
+const SAMPLE = { form: "ez", kanton: "ZH", period: "1", umsatz: "150'000", umsatzInkl: "inkl", ausgaben: "40'000", ausgabenMwst: "28'000",
+  lohn: "90'000", lnk: "12", privat: true, mwstPflicht: "auto", mwstSatz: "8.1", mwstMethode: "eff", saldo: "6.2", bezahlt: "0" };
+let isExample = true;
+function save() {
+  try {
+    const d = { form: document.querySelector('input[name="form"]:checked').value, privat: $("privat").checked, isExample };
+    FIELDS.forEach(f => d[f] = $(f).value);
+    localStorage.setItem("steuerRuecklage.v1", JSON.stringify(d));
+  } catch (e) {}
+}
+function apply(d) {
+  FIELDS.forEach(f => { if (d[f] !== undefined) $(f).value = d[f]; });
+  const r = document.querySelector('input[name="form"][value="' + (d.form || "ez") + '"]');
+  if (r) r.checked = true;
+  $("privat").checked = d.privat !== false;
+}
+function setExample(v) { isExample = v; $("exampleTag").hidden = !v; }
+
+let stored = null;
+try { stored = JSON.parse(localStorage.getItem("steuerRuecklage.v1") || "null"); } catch (e) {}
+if (stored) { apply(stored); setExample(!!stored.isExample); } else { apply(SAMPLE); setExample(true); }
+
+$("f").addEventListener("input", () => { setExample(false); calc(); });
+$("f").addEventListener("change", () => { setExample(false); calc(); });
+$("f").addEventListener("submit", e => e.preventDefault());
+document.querySelectorAll('#f input[type="text"]').forEach(inp => {
+  inp.addEventListener("blur", () => {
+    if (inp.closest(".money") && inp.value.trim() !== "") inp.value = fmt(num(inp.id));
+  });
+});
+$("reset").addEventListener("click", () => {
+  ["umsatz","ausgaben","ausgabenMwst","lohn","bezahlt"].forEach(f => $(f).value = "");
+  setExample(false); calc();
+});
+$("sample").addEventListener("click", () => { apply(SAMPLE); setExample(true); calc(); });
+
+calc();
+</script>
+</body>
+</html>
